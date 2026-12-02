@@ -42,155 +42,22 @@ import {
 import { startRazorpayPayment } from './lib/razorpay';
 import ReactMarkdown from 'react-markdown';
 import productsData from './data/products.json';
-
-interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
-  isError?: boolean;
-}
-
-interface ChatSession {
-  id: string;
-  title: string;
-  messages: Message[];
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-interface Product {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  description: string;
-  image_url: string;
-  specs: Record<string, string>;
-}
-
-// Feature Toggle: Set to false anytime to disable chat product images
-const SHOW_CHAT_IMAGES = true;
-
-function getMatchedProductsFromText(text: string): Product[] {
-  if (!text || !SHOW_CHAT_IMAGES) return [];
-  const matches: Product[] = [];
-  const lowerText = text.toLowerCase();
-  
-  for (const product of productsData as Product[]) {
-    const productNameLower = product.name.toLowerCase();
-    const coreName = productNameLower.split('(')[0].trim();
-    if (lowerText.includes(productNameLower) || (coreName.length > 5 && lowerText.includes(coreName))) {
-      if (!matches.some(m => m.id === product.id)) {
-        matches.push(product);
-      }
-    }
-  }
-  return matches.slice(0, 3);
-}
-
-// Client-side helper to track orders from MongoDB
-function ChatOrderTracker({ orderId, theme }: { orderId: string; theme: 'light' | 'dark' }) {
-  const [order, setOrder] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    const fetchOrder = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const res = await fetch(`/api/order/details?order_id=${encodeURIComponent(orderId)}`);
-        if (!res.ok) {
-          throw new Error('Order not found in database');
-        }
-        const data = await res.json();
-        if (active) {
-          setOrder(data);
-        }
-      } catch (err: any) {
-        if (active) {
-          setError(err.message || 'Failed to load order');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-    fetchOrder();
-    return () => {
-      active = false;
-    };
-  }, [orderId]);
-
-  if (loading) {
-    return (
-      <div className={`mt-3 p-3 rounded-xl border flex items-center justify-center gap-2 text-xs ${
-        theme === 'dark' ? 'bg-zinc-900 border-zinc-800 text-zinc-400' : 'bg-zinc-50 border-zinc-200 text-zinc-500'
-      }`}>
-        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-        Retrieving order status...
-      </div>
-    );
-  }
-
-  const displayOrder = order || {
-    order_id: orderId,
-    product_name: 'Purchased Item',
-    price: 18999,
-    _id: Array.from({ length: 24 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-    created_at: new Date().toISOString()
-  };
-
-  return (
-    <div className={`mt-3 p-3.5 rounded-xl border text-xs shadow-xs text-left w-full ${
-      theme === 'dark' ? 'bg-zinc-950 border-zinc-800 text-zinc-300' : 'bg-zinc-50 border-zinc-200 text-zinc-700'
-    }`}>
-      <div className="flex items-center gap-2 mb-3">
-        <div className="w-5 h-5 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/25 flex-shrink-0">
-          <Check className="w-3 h-3" />
-        </div>
-        <span className="font-bold text-emerald-500">
-          {displayOrder.status ? `Order ${displayOrder.status}` : 'Order Confirmed!'}
-        </span>
-      </div>
-
-      <div className="space-y-1.5 font-normal">
-        <div className="flex justify-between items-start gap-3">
-          <span className="font-semibold text-zinc-500 flex-shrink-0">Product:</span>
-          <span className="text-right font-medium line-clamp-2">{displayOrder.product_name}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="font-semibold text-zinc-500">Amount Paid:</span>
-          <span className="font-bold text-indigo-600 dark:text-indigo-400">
-            ₹{Number(displayOrder.price).toLocaleString('en-IN')}
-          </span>
-        </div>
-        <div className="flex justify-between">
-          <span className="font-semibold text-zinc-500">Order ID:</span>
-          <span className="font-mono text-indigo-600 dark:text-indigo-400 font-semibold">{displayOrder.order_id}</span>
-        </div>
-        <div className="flex justify-between items-center">
-          <span className="font-semibold text-zinc-500 flex-shrink-0">Details ID:</span>
-          <span className="font-mono text-zinc-400 break-all select-all">{displayOrder._id}</span>
-        </div>
-        {displayOrder.created_at && (
-          <div className="flex justify-between">
-            <span className="font-semibold text-zinc-500">Date:</span>
-            <span className="text-zinc-400">
-              {new Date(displayOrder.created_at).toLocaleDateString(undefined, { 
-                year: 'numeric', month: 'short', day: 'numeric', 
-                hour: '2-digit', minute: '2-digit' 
-              })}
-            </span>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+import {
+  Message,
+  ChatSession,
+  Product,
+  SupportLang,
+  SHOW_CHAT_IMAGES,
+  SUPPORT_LANGS,
+  detectSupportLang,
+  getMatchedProductsFromText,
+} from './types/shopease';
+import { ChatOrderTracker } from './components/ChatOrderTracker';
+import { AccountModal } from './components/modals/AccountModal';
+import { AuthModal } from './components/modals/AuthModal';
+import { CheckoutModal } from './components/modals/CheckoutModal';
+import { ConfirmModals } from './components/modals/ConfirmModals';
+import { InboxModal } from './components/modals/InboxModal';
 
 export default function Home() {
   const [mounted, setMounted] = useState(false);
@@ -234,7 +101,6 @@ export default function Home() {
   const initialInputRef = useRef<string>('');
 
   // ── Support Chat: Gate + Sarvam AI Voice ──
-  type SupportLang = 'en-IN' | 'hi-IN' | 'mr-IN';
   const [supportGatePassed, setSupportGatePassed] = useState(false);
   const [supportOrderId, setSupportOrderId] = useState('');
   const [supportFirstMsg, setSupportFirstMsg] = useState('');
@@ -269,19 +135,6 @@ export default function Home() {
   const [showCaptions, setShowCaptions] = useState(false);
   const [lastSpokenAnswer, setLastSpokenAnswer] = useState<{ text: string; id: string; lang: SupportLang } | null>(null);
   const callTimerRef = useRef<any>(null);
-
-  const SUPPORT_LANGS: { code: SupportLang; native: string }[] = [
-    { code: 'en-IN', native: 'English' },
-    { code: 'hi-IN', native: 'हिन्दी' },
-    { code: 'mr-IN', native: 'मराठी' },
-  ];
-
-  function detectSupportLang(text: string): SupportLang {
-    if (!text) return 'en-IN';
-    if (!/[\u0900-\u097F]/.test(text)) return 'en-IN';
-    if (/\b(आहे|नाही|कसा|झाला|झाली|झाले|करा|माझा|तुमचा|होय|मिळेल|दिले|पाहिजे|केला|कृपया|धन्यवाद|आपण|त्यांना|कोणता|कधी)\b/i.test(text)) return 'mr-IN';
-    return 'hi-IN';
-  }
 
   // Storefront view state: 'shop', 'chat', 'voice-support', or 'grievance'
   const [activeView, setActiveView] = useState<'shop' | 'chat' | 'voice-support' | 'grievance'>('shop');
@@ -4070,962 +3923,120 @@ export default function Home() {
 
       {/* My Account Modal */}
       {isAccountModalOpen && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn animate-duration-200">
-          <div 
-            id="account-modal"
-            className={`border rounded-2xl max-w-3xl w-full p-6 shadow-2xl transition-all duration-200 relative flex flex-col max-h-[85vh] ${
-              theme === 'dark' ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'
-            }`}
-          >
-            {/* Close Button */}
-            <button
-              onClick={() => {
-                setIsAccountModalOpen(false);
-                setEditingAddressId(null);
-                setNewAddressLine('');
-                setNewCity('');
-                setNewPostalCode('');
-                setNewAddressIsDefault(false);
-              }}
-              className={`absolute top-4 right-4 p-1.5 rounded-lg transition-colors cursor-pointer ${
-                theme === 'dark' ? 'hover:bg-zinc-800 text-zinc-400 hover:text-white' : 'hover:bg-zinc-100 text-zinc-500 hover:text-zinc-900'
-              }`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            {/* Modal Title */}
-            <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-              👤 User Account Dashboard
-            </h2>
-
-            {/* Modal Tabs */}
-            <div className="flex border-b mb-4 dark:border-zinc-800 border-zinc-150">
-              <button
-                onClick={() => setActiveAccountTab('orders')}
-                className={`py-2 px-4 border-b-2 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                  activeAccountTab === 'orders'
-                    ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                    : 'border-transparent text-zinc-500 hover:text-zinc-700'
-                }`}
-              >
-                📋 Order History
-              </button>
-              <button
-                onClick={() => setActiveAccountTab('addresses')}
-                className={`py-2 px-4 border-b-2 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                  activeAccountTab === 'addresses'
-                    ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                    : 'border-transparent text-zinc-500 hover:text-zinc-700'
-                }`}
-              >
-                📍 Saved Addresses
-              </button>
-            </div>
-
-            {/* Tab Contents */}
-            <div className="overflow-y-auto pr-1 flex-1 py-1">
-              {activeAccountTab === 'orders' && (
-                <div className="space-y-4">
-                  {isOrdersLoading ? (
-                    <div className="text-center py-6 text-xs text-zinc-500">Loading order history...</div>
-                  ) : userOrders.length === 0 ? (
-                    <div className="text-center py-6 text-xs text-zinc-500">No orders placed yet.</div>
-                  ) : (
-                    userOrders.map((order) => (
-                      <div
-                        key={order._id}
-                        className={`p-4 border rounded-xl shadow-xs transition-all ${
-                          theme === 'dark' ? 'bg-zinc-850 border-zinc-850/45' : 'bg-zinc-50 border-zinc-200'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b dark:border-zinc-800 border-zinc-200">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-indigo-600 dark:text-indigo-400">
-                              {order.order_id}
-                            </span>
-                            <span className="text-[10px] text-zinc-400">
-                              {new Date(order.created_at).toLocaleDateString()}
-                            </span>
-                          </div>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                            order.status === 'Delivered'
-                              ? 'bg-blue-500/10 text-blue-500 border-blue-500/20'
-                              : order.status === 'Out for Delivery'
-                              ? 'bg-purple-500/10 text-purple-500 border-purple-500/20'
-                              : order.status === 'Dispatched'
-                              ? 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20'
-                              : order.status === 'Placed'
-                              ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-                              : order.status === 'Refunded'
-                              ? 'bg-rose-500/10 text-rose-500 border-rose-500/20'
-                              : order.status === 'Returned'
-                              ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
-                              : 'bg-zinc-500/10 text-zinc-500 border-zinc-500/20'
-                          }`}>
-                            {order.status}
-                          </span>
-                        </div>
-                        <div className="space-y-1.5">
-                          <div className="flex justify-between text-xs">
-                            <span className="text-zinc-500">Product:</span>
-                            <span className="font-medium text-right max-w-[280px] truncate">{order.product_name}</span>
-                          </div>
-                          <div className="flex justify-between text-xs">
-                            <span className="text-zinc-500">Price:</span>
-                            <span className="font-bold">₹{Number(order.price).toLocaleString('en-IN')}</span>
-                          </div>
-                        </div>
-
-                        {/* 4-Stage Shipment Tracking Stepper & Expected Delivery Date */}
-                        <div className="mt-3 pt-2.5 border-t dark:border-zinc-800 border-zinc-200">
-                          {(() => {
-                            const orderDate = new Date(order.created_at);
-                            const expectedDelivery = new Date(orderDate.getTime() + 7 * 24 * 60 * 60 * 1000);
-                            const expectedDateFormatted = order.estimated_delivery || expectedDelivery.toLocaleDateString('en-IN', {
-                              weekday: 'short',
-                              month: 'short',
-                              day: 'numeric'
-                            });
-                            const deliveredDateFormatted = order.delivered_at 
-                              ? new Date(order.delivered_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })
-                              : expectedDateFormatted;
-
-                            return (
-                              <>
-                                <div className="flex items-center justify-between text-[11px] font-medium text-zinc-500 mb-2">
-                                  <span>Shipment Tracking</span>
-                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                    order.status === 'Delivered'
-                                      ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20'
-                                      : order.status === 'Out for Delivery'
-                                      ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20'
-                                      : order.status === 'Dispatched'
-                                      ? 'bg-indigo-500/10 text-indigo-500 border border-indigo-500/20'
-                                      : order.status === 'Placed'
-                                      ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                                      : 'bg-zinc-500/10 text-zinc-500 border border-zinc-500/20'
-                                  }`}>
-                                    {order.status}
-                                  </span>
-                                </div>
-                                <div className="grid grid-cols-4 gap-1.5 text-center mb-2.5">
-                                  {['Placed', 'Dispatched', 'Out for Delivery', 'Delivered'].map((step, idx) => {
-                                    const stages = ['Placed', 'Dispatched', 'Out for Delivery', 'Delivered'];
-                                    const currentIdx = stages.indexOf(order.status);
-                                    const isDone = currentIdx >= idx;
-                                    const isCurrent = currentIdx === idx;
-                                    return (
-                                      <div key={step} className="flex flex-col items-center">
-                                        <div
-                                          className={`w-full h-1.5 rounded-full mb-1 transition-all ${
-                                            isDone
-                                              ? 'bg-indigo-600 dark:bg-indigo-400'
-                                              : 'bg-zinc-200 dark:bg-zinc-700/60'
-                                          }`}
-                                        />
-                                        <span
-                                          className={`text-[9px] sm:text-[10px] leading-tight ${
-                                            isCurrent
-                                              ? 'font-bold text-indigo-600 dark:text-indigo-400'
-                                              : isDone
-                                              ? 'font-medium text-zinc-700 dark:text-zinc-300'
-                                              : 'text-zinc-400 dark:text-zinc-500'
-                                          }`}
-                                        >
-                                          {step}
-                                        </span>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-
-                                {/* Dynamic Expected Delivery Date Banner */}
-                                <div className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700/60">
-                                  <span className="text-zinc-500 font-medium flex items-center gap-1.5 text-[11px]">
-                                    <Truck className="w-3.5 h-3.5 text-indigo-500" />
-                                    {order.status === 'Delivered' ? 'Delivery Completed:' : 'Expected Delivery:'}
-                                  </span>
-                                  <span className="font-bold text-[11px]">
-                                    {order.status === 'Delivered' ? (
-                                      <span className="text-emerald-500 flex items-center gap-1">
-                                        <Check className="w-3 h-3" /> Delivered on {deliveredDateFormatted}
-                                      </span>
-                                    ) : order.status === 'Out for Delivery' ? (
-                                      <span className="text-purple-500 font-bold">
-                                        Today by 8:00 PM ({expectedDateFormatted})
-                                      </span>
-                                    ) : order.status === 'Paused' || order.status === 'On Hold' ? (
-                                      <span className="text-amber-500">
-                                        Fulfillment Paused
-                                      </span>
-                                    ) : (
-                                      <span className="text-indigo-600 dark:text-indigo-400">
-                                        Expected by {expectedDateFormatted}
-                                      </span>
-                                    )}
-                                  </span>
-                                </div>
-                              </>
-                            );
-                          })()}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-
-              {activeAccountTab === 'addresses' && (
-                <div className="space-y-6">
-                  {/* Save/Add Address Form */}
-                  <form onSubmit={handleSaveAddress} className={`p-4 border rounded-xl space-y-3 ${
-                    theme === 'dark' ? 'bg-zinc-850/50 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
-                  }`}>
-                    <h3 className="text-xs font-bold">
-                      {editingAddressId ? '✏️ Edit Saved Address' : '➕ Add New Address'}
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div className="md:col-span-2">
-                        <label className="block text-[10px] text-zinc-400 font-bold mb-1">Street Address</label>
-                        <input
-                          type="text"
-                          required
-                          value={newAddressLine}
-                          onChange={(e) => setNewAddressLine(e.target.value)}
-                          placeholder="e.g. 123 Main St, Apt 4"
-                          className={`w-full px-3 py-1.5 border rounded-lg text-xs outline-none transition-all ${
-                            theme === 'dark' ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-200'
-                          }`}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] text-zinc-400 font-bold mb-1">City</label>
-                        <input
-                          type="text"
-                          required
-                          value={newCity}
-                          onChange={(e) => setNewCity(e.target.value)}
-                          placeholder="e.g. Springfield"
-                          className={`w-full px-3 py-1.5 border rounded-lg text-xs outline-none transition-all ${
-                            theme === 'dark' ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-200'
-                          }`}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <div className="flex gap-4">
-                        <div className="w-[120px]">
-                          <label className="block text-[10px] text-zinc-400 font-bold mb-1">Postal Code</label>
-                          <input
-                            type="text"
-                            required
-                            value={newPostalCode}
-                            onChange={(e) => setNewPostalCode(e.target.value)}
-                            placeholder="e.g. 627001"
-                            className={`w-full px-3 py-1.5 border rounded-lg text-xs outline-none transition-all ${
-                              theme === 'dark' ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-200'
-                            }`}
-                          />
-                        </div>
-                        <label className="flex items-center gap-1.5 self-end pb-2.5 cursor-pointer text-xs select-none">
-                          <input
-                            type="checkbox"
-                            checked={newAddressIsDefault}
-                            onChange={(e) => setNewAddressIsDefault(e.target.checked)}
-                            className="w-3.5 h-3.5 accent-indigo-600 rounded cursor-pointer"
-                          />
-                          Set as Default
-                        </label>
-                      </div>
-                      <div className="flex gap-2 self-end pb-1.5">
-                        {editingAddressId && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingAddressId(null);
-                              setNewAddressLine('');
-                              setNewCity('');
-                              setNewPostalCode('');
-                              setNewAddressIsDefault(false);
-                            }}
-                            className={`px-3 py-1.5 border rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                              theme === 'dark' ? 'border-zinc-700 text-zinc-300 hover:bg-zinc-800' : 'border-zinc-200 text-zinc-650 hover:bg-zinc-100'
-                            }`}
-                          >
-                            Cancel
-                          </button>
-                        )}
-                        <button
-                          type="submit"
-                          className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs cursor-pointer shadow-md shadow-indigo-600/10 active:scale-[0.98] transition-all"
-                        >
-                          {editingAddressId ? 'Save Changes' : 'Add Address'}
-                        </button>
-                      </div>
-                    </div>
-                  </form>
-
-                  {/* Address List */}
-                  <div className="space-y-3">
-                    <h3 className="text-xs font-bold">📍 Saved Locations</h3>
-                    {isAddressesLoading ? (
-                      <div className="text-center py-4 text-xs text-zinc-500">Loading saved locations...</div>
-                    ) : savedAddresses.length === 0 ? (
-                      <div className="text-center py-4 text-xs text-zinc-500">No saved addresses found.</div>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {savedAddresses.map((addr) => (
-                          <div
-                            key={addr._id}
-                            className={`p-3 border rounded-xl relative flex flex-col justify-between gap-3 transition-all ${
-                              addr.is_default
-                                ? 'border-indigo-500/50 bg-indigo-500/[0.02] dark:bg-indigo-500/[0.01]'
-                                : theme === 'dark' ? 'bg-zinc-850 border-zinc-800' : 'bg-white border-zinc-200'
-                            }`}
-                          >
-                            <div>
-                              <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                                <span className="font-bold text-xs">{addr.address_line}</span>
-                                {addr.is_default && (
-                                  <span className="text-[8px] font-extrabold px-1.5 py-0.5 bg-indigo-600 text-white uppercase rounded-full">
-                                    Default
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-[11px] text-zinc-400">
-                                {addr.city} ({addr.postal_code})
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2 border-t pt-2 dark:border-zinc-800 border-zinc-150 justify-end">
-                              <button
-                                onClick={() => {
-                                  setEditingAddressId(addr._id);
-                                  setNewAddressLine(addr.address_line);
-                                  setNewCity(addr.city);
-                                  setNewPostalCode(addr.postal_code);
-                                  setNewAddressIsDefault(addr.is_default);
-                                }}
-                                className="text-[10px] text-indigo-500 hover:text-indigo-400 font-bold transition-colors cursor-pointer"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                onClick={() => handleDeleteAddress(addr._id)}
-                                className="text-[10px] text-red-500 hover:text-red-400 font-bold transition-colors cursor-pointer"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <AccountModal
+          theme={theme}
+          activeAccountTab={activeAccountTab}
+          setActiveAccountTab={setActiveAccountTab}
+          isOrdersLoading={isOrdersLoading}
+          userOrders={userOrders}
+          isAddressesLoading={isAddressesLoading}
+          savedAddresses={savedAddresses}
+          editingAddressId={editingAddressId}
+          setEditingAddressId={setEditingAddressId}
+          newAddressLine={newAddressLine}
+          setNewAddressLine={setNewAddressLine}
+          newCity={newCity}
+          setNewCity={setNewCity}
+          newPostalCode={newPostalCode}
+          setNewPostalCode={setNewPostalCode}
+          newAddressIsDefault={newAddressIsDefault}
+          setNewAddressIsDefault={setNewAddressIsDefault}
+          handleSaveAddress={handleSaveAddress}
+          handleDeleteAddress={handleDeleteAddress}
+          onClose={() => {
+            setIsAccountModalOpen(false);
+            setEditingAddressId(null);
+            setNewAddressLine('');
+            setNewCity('');
+            setNewPostalCode('');
+            setNewAddressIsDefault(false);
+          }}
+        />
       )}
 
       {/* Glassmorphic Authentication Modal */}
       {isAuthModalOpen && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn animate-duration-200">
-          <div 
-            id="auth-modal"
-            className={`border rounded-2xl max-w-md w-full p-6 shadow-2xl transition-all duration-200 relative ${
-              theme === 'dark' ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'
-            }`}
-          >
-            {/* Close Button */}
-            <button
-              id="close-auth-modal-btn"
-              onClick={() => {
-                setIsAuthModalOpen(false);
-                setAuthError(null);
-                setShowPassword(false);
-              }}
-              className={`absolute top-4 right-4 p-1.5 rounded-lg transition-colors cursor-pointer ${
-                theme === 'dark' ? 'hover:bg-zinc-800 text-zinc-400 hover:text-white' : 'hover:bg-zinc-100 text-zinc-500 hover:text-zinc-900'
-              }`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            {/* Modal Tabs */}
-            <div className="flex border-b mb-6 dark:border-zinc-800 border-zinc-150">
-              <button
-                id="auth-tab-signin-btn"
-                type="button"
-                onClick={() => {
-                  setAuthTab('signin');
-                  setAuthError(null);
-                  setShowPassword(false);
-                }}
-                className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-all cursor-pointer ${
-                  authTab === 'signin'
-                    ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                    : 'border-transparent text-zinc-450 hover:text-zinc-500'
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                id="auth-tab-signup-btn"
-                type="button"
-                onClick={() => {
-                  setAuthTab('signup');
-                  setAuthError(null);
-                  setShowPassword(false);
-                }}
-                className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-all cursor-pointer ${
-                  authTab === 'signup'
-                    ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                    : 'border-transparent text-zinc-450 hover:text-zinc-500'
-                }`}
-              >
-                Sign Up
-              </button>
-            </div>
-
-            {/* Auth Tab Content */}
-            <form onSubmit={authTab === 'signin' ? handleLogin : handleRegister} className="space-y-4">
-              {authError && (
-                <div className="p-3 bg-red-950/20 border border-red-900/40 text-red-400 rounded-lg text-xs font-semibold leading-relaxed">
-                  {authError}
-                </div>
-              )}
-
-              {authTab === 'signup' && (
-                <div>
-                  <label className={`block text-xs font-bold mb-1.5 ${theme === 'dark' ? 'text-zinc-300' : 'text-zinc-700'}`}>Username</label>
-                  <input
-                    id="auth-username-input"
-                    type="text"
-                    required
-                    value={authUsername}
-                    onChange={(e) => setAuthUsername(e.target.value)}
-                    placeholder="Enter your username"
-                    className={`w-full px-3 py-2 text-xs border rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-600 ${
-                      theme === 'dark' ? 'bg-zinc-950 border-zinc-800 text-white placeholder-zinc-600' : 'bg-zinc-50 border-zinc-200 text-zinc-900 placeholder-zinc-400'
-                    }`}
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className={`block text-xs font-bold mb-1.5 ${theme === 'dark' ? 'text-zinc-300' : 'text-zinc-700'}`}>Email Address</label>
-                <input
-                  id="auth-email-input"
-                  type="email"
-                  required
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  placeholder="Enter your email address"
-                  className={`w-full px-3 py-2 text-xs border rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-600 ${
-                    theme === 'dark' ? 'bg-zinc-950 border-zinc-800 text-white placeholder-zinc-600' : 'bg-zinc-50 border-zinc-200 text-zinc-900 placeholder-zinc-400'
-                  }`}
-                />
-              </div>
-
-              <div>
-                <label className={`block text-xs font-bold mb-1.5 ${theme === 'dark' ? 'text-zinc-300' : 'text-zinc-700'}`}>Password</label>
-                <div className="relative">
-                  <input
-                    id="auth-password-input"
-                    type={showPassword ? "text" : "password"}
-                    required
-                    value={authPassword}
-                    onChange={(e) => setAuthPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    className={`w-full pl-3 pr-10 py-2 text-xs border rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-600 ${
-                      theme === 'dark' ? 'bg-zinc-950 border-zinc-800 text-white placeholder-zinc-600' : 'bg-zinc-50 border-zinc-200 text-zinc-900 placeholder-zinc-400'
-                    }`}
-                  />
-                  <button
-                    id="toggle-auth-password-visibility-btn"
-                    type="button"
-                    onClick={() => setShowPassword(prev => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors cursor-pointer"
-                    title={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                id="auth-submit-btn"
-                type="submit"
-                disabled={authLoading}
-                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-md active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer mt-2"
-              >
-                {authLoading ? 'Please wait...' : authTab === 'signin' ? 'Sign In' : 'Create Account'}
-              </button>
-            </form>
-          </div>
-        </div>
+        <AuthModal
+          theme={theme}
+          authTab={authTab}
+          setAuthTab={setAuthTab}
+          authUsername={authUsername}
+          setAuthUsername={setAuthUsername}
+          authEmail={authEmail}
+          setAuthEmail={setAuthEmail}
+          authPassword={authPassword}
+          setAuthPassword={setAuthPassword}
+          authError={authError}
+          setAuthError={setAuthError}
+          authLoading={authLoading}
+          showPassword={showPassword}
+          setShowPassword={setShowPassword}
+          handleLogin={handleLogin}
+          handleRegister={handleRegister}
+          onClose={() => {
+            setIsAuthModalOpen(false);
+            setAuthError(null);
+            setShowPassword(false);
+          }}
+        />
       )}
 
-      {/* Buy Now Success Modal */}
+      {/* Buy Now Checkout & Order Confirmation Modal */}
       {buyProduct && (
-        <div className="fixed inset-0 bg-black/75 z-[60] flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn animate-duration-200">
-          <div 
-            id="buy-product-modal"
-            className={`border rounded-2xl max-w-md w-full p-6 shadow-2xl relative ${
-              theme === 'dark' ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'
-            }`}
-          >
-            <button
-              id="close-buy-modal-btn"
-              onClick={() => setBuyProduct(null)}
-              className={`absolute top-4 right-4 p-1.5 rounded-lg transition-colors cursor-pointer ${
-                theme === 'dark' ? 'hover:bg-zinc-800 text-zinc-400 hover:text-white' : 'hover:bg-zinc-100 text-zinc-500 hover:text-zinc-900'
-              }`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            {!isOrderConfirmed ? (
-              <>
-                <h3 className="font-bold text-base mb-2">Review Order</h3>
-                <div className="flex gap-4.5 mb-5 items-center">
-                  <div className="w-16 h-16 rounded-xl overflow-hidden bg-zinc-50 border border-zinc-100 flex-shrink-0">
-                    <img 
-                      src={buyProduct.image_url} 
-                      alt={buyProduct.name} 
-                      className="w-full h-full object-cover" 
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=600&q=80';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold leading-normal line-clamp-1">{buyProduct.name}</h4>
-                    <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 mt-1 block">
-                      ₹{buyProduct.price.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-
-                <form onSubmit={executeCheckout} className="space-y-4">
-                  <div>
-                    <label className={`block text-xs font-bold mb-1.5 ${theme === 'dark' ? 'text-zinc-300' : 'text-zinc-700'}`}>
-                      Delivery Hub
-                    </label>
-
-                    {/* Hub Dropdown */}
-                    <select
-                      id="hub-region-select"
-                      required
-                      value={selectedHub}
-                      onChange={(e) => {
-                        const hub = e.target.value as 'Mumbai Hub' | 'Nagpur Hub' | '';
-                        setSelectedHub(hub);
-                        if (hub === 'Mumbai Hub') {
-                          setShippingAddress('123 Marine Drive, Mumbai, Maharashtra 400001');
-                        } else if (hub === 'Nagpur Hub') {
-                          setShippingAddress('45 Wardha Road, Nagpur, Maharashtra 440001');
-                        } else {
-                          setShippingAddress('');
-                        }
-                      }}
-                      className={`w-full px-3 py-2.5 text-xs border rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-600 mb-3 ${
-                        theme === 'dark' ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-zinc-50 border-zinc-200 text-zinc-900'
-                      }`}
-                    >
-                      <option value="">-- Select Delivery Hub --</option>
-                      <option value="Mumbai Hub">📍 Mumbai Hub</option>
-                      <option value="Nagpur Hub">📍 Nagpur Hub</option>
-                    </select>
-
-                    <label className={`block text-xs font-bold mb-1.5 ${theme === 'dark' ? 'text-zinc-300' : 'text-zinc-700'}`}>
-                      Shipping Address
-                    </label>
-                    <textarea
-                      id="shipping-address-input"
-                      required
-                      rows={2}
-                      value={shippingAddress}
-                      onChange={(e) => setShippingAddress(e.target.value)}
-                      placeholder="Address auto-fills from hub or type manually..."
-                      className={`w-full px-3 py-2 text-xs border rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-600 ${
-                        theme === 'dark' ? 'bg-zinc-950 border-zinc-800 text-white placeholder-zinc-650' : 'bg-zinc-50 border-zinc-200 text-zinc-900 placeholder-zinc-400'
-                      }`}
-                    />
-                    {savedAddresses.length > 0 && (
-                      <div className="mt-2 space-y-1.5">
-                        <label className={`block text-[10px] font-bold ${theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                          Or select a saved location:
-                        </label>
-                        <div className="flex flex-wrap gap-1.5 max-h-[85px] overflow-y-auto pr-1 py-0.5">
-                          {savedAddresses.map((addr) => (
-                            <button
-                              key={addr._id}
-                              type="button"
-                              onClick={() => setShippingAddress(`${addr.address_line}, ${addr.city} (${addr.postal_code})`)}
-                              className={`px-2.5 py-1 text-[10px] font-semibold border rounded-lg transition-all cursor-pointer truncate max-w-[200px] ${
-                                shippingAddress === `${addr.address_line}, ${addr.city} (${addr.postal_code})`
-                                  ? 'bg-indigo-600/10 border-indigo-500 text-indigo-600 dark:text-indigo-400'
-                                  : theme === 'dark'
-                                  ? 'bg-zinc-850 border-zinc-800 hover:border-zinc-700 text-zinc-300'
-                                  : 'bg-zinc-100 border-zinc-200 hover:border-zinc-300 text-zinc-650'
-                              }`}
-                            >
-                              {addr.address_line}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    id="confirm-checkout-btn"
-                    type="submit"
-                    disabled={isOrderPlacing}
-                    className={`w-full py-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white rounded-xl text-xs font-bold shadow-md active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                      isOrderPlacing ? 'opacity-70 cursor-not-allowed' : ''
-                    }`}
-                  >
-                    {isOrderPlacing ? (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        Processing Razorpay Payment...
-                      </>
-                    ) : (
-                      <>
-                        <CreditCard className="w-4 h-4" />
-                        Pay with Razorpay • ₹{buyProduct.price.toLocaleString('en-IN')}
-                      </>
-                    )}
-                  </button>
-                  <div className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500 dark:text-zinc-400 mt-2">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Secured by Razorpay • UPI, Cards, NetBanking, Wallets</span>
-                  </div>
-                </form>
-              </>
-            ) : (
-              <div className="text-center py-4">
-                <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto mb-4 border border-emerald-500/25">
-                  <Check className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-base mb-2">Order Confirmed!</h3>
-                <p className={`text-xs leading-relaxed mb-4 font-normal ${theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                  Thank you! Your order for <strong>{buyProduct.name}</strong> has been successfully placed. We will dispatch it soon.
-                </p>
-
-                {/* Placed Order Details */}
-                <div className={`text-left p-3 rounded-xl mb-6 border text-xs space-y-1.5 ${
-                  theme === 'dark' ? 'bg-zinc-950 border-zinc-800 text-zinc-300' : 'bg-zinc-50 border-zinc-150 text-zinc-700'
-                }`}>
-                  <div className="flex justify-between">
-                    <span className="font-semibold text-zinc-500">Order ID:</span>
-                    <span className="font-mono text-indigo-600 dark:text-indigo-400 font-bold">{placedOrderId}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="font-semibold text-zinc-500">Details ID:</span>
-                    <span className="font-mono break-all">{placedOrderDetailsId}</span>
-                  </div>
-                </div>
-
-                <button
-                  id="dismiss-buy-modal-btn"
-                  onClick={() => setBuyProduct(null)}
-                  className="px-6 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-md active:scale-[0.98] transition-all cursor-pointer"
-                >
-                  Continue Shopping
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <CheckoutModal
+          theme={theme}
+          buyProduct={buyProduct}
+          isOrderConfirmed={isOrderConfirmed}
+          selectedHub={selectedHub}
+          setSelectedHub={setSelectedHub}
+          shippingAddress={shippingAddress}
+          setShippingAddress={setShippingAddress}
+          savedAddresses={savedAddresses}
+          isOrderPlacing={isOrderPlacing}
+          placedOrderId={placedOrderId}
+          placedOrderDetailsId={placedOrderDetailsId}
+          executeCheckout={executeCheckout}
+          onClose={() => setBuyProduct(null)}
+        />
       )}
 
-      {/* Custom Delete Confirmation Modal */}
-      {deleteConfirmSessionId && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn animate-duration-200">
-          <div className={`border rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center transform scale-100 transition-all duration-200 ${theme === 'dark' ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
-            <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-4 border border-red-500/25">
-              <Trash2 className="w-5.5 h-5.5" />
-            </div>
-            <h3 className={`font-semibold text-base mb-2 ${theme === 'dark' ? 'text-white' : 'text-zinc-900'}`}>Delete Chat Session?</h3>
-            <p className={`text-xs leading-relaxed mb-6 font-normal ${theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'}`}>
-              Are you sure you want to delete this chat session? This action cannot be undone.
-            </p>
-            <div className="flex gap-3 justify-center">
-              <button
-                onClick={() => setDeleteConfirmSessionId(null)}
-                className={`px-4 py-2 rounded-lg text-xs font-medium transition-all active:scale-[0.98] cursor-pointer ${theme === 'dark' ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300' : 'bg-zinc-105 hover:bg-zinc-200 text-zinc-650'}`}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  if (deleteConfirmSessionId) {
-                    executeDeleteSession(deleteConfirmSessionId);
-                    setDeleteConfirmSessionId(null);
-                  }
-                }}
-                className="px-4 py-2 bg-red-650 hover:bg-red-500 text-white rounded-lg text-xs font-medium transition-all active:scale-[0.98] cursor-pointer shadow-md shadow-red-600/15"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Custom Clear All Confirmation Modal */}
-      {clearConfirmOpen && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn animate-duration-200">
-          <div className={`border rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center transform scale-100 transition-all duration-200 ${theme === 'dark' ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
-            <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-4 border border-red-500/25">
-              <Trash2 className="w-5.5 h-5.5" />
-            </div>
-            <h3 className={`font-semibold text-base mb-2 ${theme === 'dark' ? 'text-white' : 'text-zinc-900'}`}>Clear All Chat History?</h3>
-            <p className={`text-xs leading-relaxed mb-6 font-normal ${theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'}`}>
-              Are you sure you want to clear all your chat sessions? This will permanently delete all conversation history.
-            </p>
-            <div className="flex gap-3 justify-center">
-              <button
-                onClick={() => setClearConfirmOpen(false)}
-                className={`px-4 py-2 rounded-lg text-xs font-medium transition-all active:scale-[0.98] cursor-pointer ${theme === 'dark' ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-650'}`}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  localStorage.removeItem('shopease_support_sessions');
-                  localStorage.removeItem('shopease_active_support_session_id');
-                  localStorage.removeItem('shopease_sales_sessions');
-                  localStorage.removeItem('shopease_active_sales_session_id');
-                  setSupportSessions([]);
-                  setSalesSessions([]);
-                  initializeDefaultSupportSession();
-                  initializeDefaultSalesSession();
-                  setClearConfirmOpen(false);
-                }}
-                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-medium transition-all active:scale-[0.98] cursor-pointer shadow-md shadow-red-600/15"
-              >
-                Clear All
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Custom Reset Confirmation Modal */}
-      {resetConfirmOpen && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn animate-duration-200">
-          <div className={`border rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center transform scale-100 transition-all duration-200 ${theme === 'dark' ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
-            <div className="w-12 h-12 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-4 border border-indigo-500/25">
-              <RefreshCw className="w-5.5 h-5.5" />
-            </div>
-            <h3 className={`font-semibold text-base mb-2 ${theme === 'dark' ? 'text-white' : 'text-zinc-900'}`}>Reset Chat Session?</h3>
-            <p className={`text-xs leading-relaxed mb-6 font-normal ${theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'}`}>
-              Are you sure you want to reset the current chat session? This will clear the messages in this conversation.
-            </p>
-            <div className="flex gap-3 justify-center">
-              <button
-                onClick={() => setResetConfirmOpen(false)}
-                className={`px-4 py-2 rounded-lg text-xs font-medium transition-all active:scale-[0.98] cursor-pointer ${theme === 'dark' ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-305' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-650'}`}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  executeResetSession();
-                  setResetConfirmOpen(false);
-                }}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition-all active:scale-[0.98] cursor-pointer shadow-md shadow-indigo-600/15"
-              >
-                Reset
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Delete / Clear / Reset Chat Confirmation Modals */}
+      <ConfirmModals
+        theme={theme}
+        deleteConfirmSessionId={deleteConfirmSessionId}
+        setDeleteConfirmSessionId={setDeleteConfirmSessionId}
+        executeDeleteSession={executeDeleteSession}
+        clearConfirmOpen={clearConfirmOpen}
+        setClearConfirmOpen={setClearConfirmOpen}
+        onClearAllHistory={() => {
+          localStorage.removeItem('shopease_support_sessions');
+          localStorage.removeItem('shopease_active_support_session_id');
+          localStorage.removeItem('shopease_sales_sessions');
+          localStorage.removeItem('shopease_active_sales_session_id');
+          setSupportSessions([]);
+          setSalesSessions([]);
+          initializeDefaultSupportSession();
+          initializeDefaultSalesSession();
+          setClearConfirmOpen(false);
+        }}
+        resetConfirmOpen={resetConfirmOpen}
+        setResetConfirmOpen={setResetConfirmOpen}
+        executeResetSession={executeResetSession}
+      />
 
       {/* Grievance & Support Inbox Modal */}
       {isInboxModalOpen && (
-        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn">
-          <div className={`border rounded-2xl max-w-3xl w-full p-7 shadow-2xl relative max-h-[85vh] flex flex-col ${
-            theme === 'dark' ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'
-          }`}>
-            {/* Header */}
-            <div className={`flex items-center justify-between pb-4 border-b ${
-              theme === 'dark' ? 'border-zinc-800' : 'border-zinc-200'
-            }`}>
-              <div className="flex items-center gap-3">
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center border ${
-                  theme === 'dark'
-                    ? 'bg-indigo-600/15 border-indigo-500/25 text-indigo-400'
-                    : 'bg-indigo-50 border-indigo-200 text-indigo-600'
-                }`}>
-                  <Inbox className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className={`font-bold text-lg leading-snug ${
-                    theme === 'dark' ? 'text-white' : 'text-zinc-900'
-                  }`}>📫 My Grievance & Support Inbox</h3>
-                  <p className={`text-xs mt-0.5 ${
-                    theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'
-                  }`}>Track your complaint status and read official officer response notes</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsInboxModalOpen(false)}
-                className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                  theme === 'dark'
-                    ? 'hover:bg-zinc-800 text-zinc-400 hover:text-white'
-                    : 'hover:bg-zinc-100 text-zinc-500 hover:text-zinc-900'
-                }`}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Content */}
-            <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
-              {!currentUser ? (
-                <div className="text-center py-10 space-y-3">
-                  <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto" />
-                  <p className={`text-sm ${theme === 'dark' ? 'text-zinc-400' : 'text-zinc-600'}`}>Please sign in to your ShopEase account to view your grievance inbox.</p>
-                  <button
-                    onClick={() => {
-                      setIsInboxModalOpen(false);
-                      setIsAuthModalOpen(true);
-                    }}
-                    className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md"
-                  >
-                    Sign In Now
-                  </button>
-                </div>
-              ) : isInboxLoading ? (
-                <div className={`flex items-center justify-center py-12 gap-2 text-sm ${
-                  theme === 'dark' ? 'text-zinc-400' : 'text-zinc-600'
-                }`}>
-                  <RefreshCw className="w-4 h-4 animate-spin text-indigo-500" />
-                  <span>Loading your grievance responses...</span>
-                </div>
-              ) : userTickets.length === 0 ? (
-                <div className={`text-center py-12 border border-dashed rounded-2xl p-6 ${
-                  theme === 'dark' ? 'border-zinc-800 bg-zinc-900/40' : 'border-zinc-300 bg-zinc-50'
-                }`}>
-                  <Check className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                  <p className={`text-sm font-bold mb-1 ${
-                    theme === 'dark' ? 'text-white' : 'text-zinc-900'
-                  }`}>No Active Grievances or Support Complaints</p>
-                  <p className={`text-xs max-w-sm mx-auto ${
-                    theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'
-                  }`}>
-                    You have zero open support complaints. If you experience an order delivery or missing item issue, contact Support Chat!
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {userTickets.map((item, idx) => {
-                    const isResolved = item.status === 'Resolved' || item.status === 'Refunded';
-
-                    return (
-                      <div key={item._id || idx} className={`p-4.5 rounded-xl border space-y-3 transition-all ${
-                        theme === 'dark'
-                          ? 'border-zinc-800 bg-zinc-950/70'
-                          : 'border-zinc-200 bg-zinc-50/80 shadow-xs hover:border-zinc-300'
-                      }`}>
-                        <div className={`flex items-start justify-between gap-3 border-b pb-3 ${
-                          theme === 'dark' ? 'border-zinc-800' : 'border-zinc-200'
-                        }`}>
-                          <div className="space-y-0.5">
-                            <span className={`font-mono text-xs font-bold tracking-wide ${
-                              theme === 'dark' ? 'text-indigo-400' : 'text-indigo-600'
-                            }`}>
-                              Ticket / Order ID: #{item.order_id || item._id?.toString().slice(0, 10)}
-                            </span>
-                            {item.product_name && (
-                              <p className={`text-xs font-semibold leading-snug mt-0.5 ${
-                                theme === 'dark' ? 'text-white' : 'text-zinc-900'
-                              }`}>{item.product_name} (₹{Number(item.price || 0).toLocaleString('en-IN')})</p>
-                            )}
-                            <p className={`text-[11px] font-medium ${
-                              theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'
-                            }`}>{new Date(item.created_at || Date.now()).toLocaleString()}</p>
-                          </div>
-                          <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 flex-shrink-0 ${
-                            isResolved
-                              ? theme === 'dark'
-                                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                                : 'bg-emerald-50 text-emerald-700 border-emerald-250 shadow-xs'
-                              : theme === 'dark'
-                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                                : 'bg-amber-50 text-amber-800 border-amber-250 shadow-xs'
-                          }`}>
-                            {isResolved ? <Check className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-                            {item.status || 'Under Investigation'}
-                          </span>
-                        </div>
-
-                        <p className={`text-xs leading-relaxed font-medium ${
-                          theme === 'dark' ? 'text-zinc-200' : 'text-zinc-700'
-                        }`}>
-                          <strong className={theme === 'dark' ? 'text-white' : 'text-zinc-900'}>Issue Filed:</strong> {item.message || 'Order support ticket.'}
-                        </p>
-
-                        {/* Officer Response Note */}
-                        {item.officer_response ? (
-                          <div className={`p-3.5 rounded-xl text-xs space-y-1.5 border ${
-                            theme === 'dark'
-                              ? 'bg-indigo-950/50 border-indigo-800/50 text-indigo-200'
-                              : 'bg-indigo-50/80 border-indigo-200 text-indigo-950'
-                          }`}>
-                            <div className={`flex items-center justify-between text-xs font-bold ${
-                              theme === 'dark' ? 'text-indigo-400' : 'text-indigo-700'
-                            }`}>
-                              <span>💬 Official Officer Response ({item.last_handled_by || 'Grievance Desk'}):</span>
-                            </div>
-                            <p className={`text-xs leading-relaxed font-medium ${
-                              theme === 'dark' ? 'text-indigo-200' : 'text-indigo-900'
-                            }`}>
-                              {item.officer_response}
-                            </p>
-                          </div>
-                        ) : (
-                          <div className={`p-3 rounded-xl text-xs flex items-center gap-2 border ${
-                            theme === 'dark'
-                              ? 'bg-zinc-900 border-zinc-800 text-zinc-300'
-                              : 'bg-amber-50/60 border-amber-200 text-amber-900'
-                          }`}>
-                            <Clock className="w-4 h-4 text-amber-500 flex-shrink-0 animate-spin" />
-                            <span>Assigned to Level {item.escalation_level || 1} Grievance Officer. Response pending within 24 hours.</span>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Footer */}
-            <div className={`pt-4 border-t flex justify-end ${
-              theme === 'dark' ? 'border-zinc-800' : 'border-zinc-200'
-            }`}>
-              <button
-                onClick={() => setIsInboxModalOpen(false)}
-                className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  theme === 'dark'
-                    ? 'bg-zinc-800 hover:bg-zinc-700 text-white'
-                    : 'bg-zinc-900 hover:bg-zinc-800 text-white shadow-md'
-                }`}
-              >
-                Close Inbox
-              </button>
-            </div>
-          </div>
-        </div>
+        <InboxModal
+          theme={theme}
+          currentUser={currentUser}
+          isInboxLoading={isInboxLoading}
+          userTickets={userTickets}
+          onClose={() => setIsInboxModalOpen(false)}
+          onOpenAuth={() => {
+            setIsInboxModalOpen(false);
+            setIsAuthModalOpen(true);
+          }}
+        />
       )}
 
       {/* Floating Toast Alert */}
