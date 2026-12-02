@@ -567,13 +567,13 @@ export default function AdminPage() {
 
                                     {/* Inline Admin Note input for Order (blocked for delivered orders) */}
                                     {!isDelivered ? (
-                                      <div className="flex items-center gap-1 mt-1">
-                                        <input
-                                          type="text"
+                                      <div className="flex items-end gap-1.5 mt-1.5 w-full max-w-[340px]">
+                                        <textarea
+                                          rows={2}
                                           placeholder="Add system note..."
                                           value={orderNoteInputs[order.order_id] || ''}
                                           onChange={(e) => setOrderNoteInputs({ ...orderNoteInputs, [order.order_id]: e.target.value })}
-                                          className={`border text-[10px] rounded-md px-2 py-1 outline-none focus:border-indigo-500 w-[140px] transition-colors ${
+                                          className={`border text-xs rounded-lg px-3 py-2 outline-none focus:border-indigo-500 w-[260px] sm:w-[300px] min-h-[60px] resize-y transition-colors ${
                                             theme === 'dark' 
                                               ? 'bg-zinc-950 border-zinc-800 text-white placeholder:text-zinc-600' 
                                               : 'bg-zinc-50 border-zinc-200 text-zinc-900 placeholder:text-zinc-400'
@@ -590,10 +590,10 @@ export default function AdminPage() {
                                               );
                                             }
                                           }}
-                                          className="p-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md text-[10px] cursor-pointer"
+                                          className="p-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs cursor-pointer flex-shrink-0"
                                           title="Add System Note to Order"
                                         >
-                                          <Send className="w-3 h-3" />
+                                          <Send className="w-4 h-4" />
                                         </button>
                                       </div>
                                     ) : (
