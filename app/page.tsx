@@ -4909,7 +4909,7 @@ export default function Home() {
                   theme === 'dark' ? 'text-zinc-400' : 'text-zinc-600'
                 }`}>
                   <RefreshCw className="w-4 h-4 animate-spin text-indigo-500" />
-                  <span>Loading your grievance responses from MongoDB...</span>
+                  <span>Loading your grievance responses...</span>
                 </div>
               ) : userTickets.length === 0 ? (
                 <div className={`text-center py-12 border border-dashed rounded-2xl p-6 ${
