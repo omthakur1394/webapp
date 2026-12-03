@@ -3,30 +3,6 @@ import { MongoClient } from 'mongodb';
 
 const MONGO_URI = process.env.MONGO_URI || '';
 
-const DEFAULT_ADMINS = [
-  {
-    username: 'superadmin',
-    password: 'Admin@Super2025',
-    region: 'Super',
-    role: 'superadmin',
-    name: 'Super Administrator'
-  },
-  {
-    username: 'mumbai_admin',
-    password: 'Mumbai@Hub2025',
-    region: 'Mumbai',
-    role: 'hub_admin',
-    name: 'Mumbai Hub Lead'
-  },
-  {
-    username: 'nagpur_admin',
-    password: 'Nagpur@Hub2025',
-    region: 'Nagpur',
-    role: 'hub_admin',
-    name: 'Nagpur Hub Lead'
-  }
-];
-
 export async function POST(request: Request) {
   let client: MongoClient | null = null;
   try {
@@ -41,11 +17,6 @@ export async function POST(request: Request) {
     await client.connect();
     const db = client.db('shopease_db');
     const adminsCollection = db.collection('admins');
-
-    const totalAdmins = await adminsCollection.countDocuments();
-    if (totalAdmins === 0) {
-      await adminsCollection.insertMany(DEFAULT_ADMINS.map(a => ({ ...a, created_at: new Date() })));
-    }
 
     const trimmedPassword = password.trim();
     const trimmedUsername = (username || '').trim().toLowerCase();
