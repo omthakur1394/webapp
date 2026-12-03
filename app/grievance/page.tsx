@@ -420,10 +420,41 @@ export default function GrievancePortalPage() {
                             </td>
 
                             {/* Issue Content */}
-                            <td className="py-4 align-top max-w-[260px]">
-                              <p className={`font-medium text-xs leading-relaxed line-clamp-3 ${theme === 'dark' ? 'text-zinc-200' : 'text-zinc-800'}`}>
-                                {tkt.message || tkt.issue || 'Customer submitted order grievance.'}
-                              </p>
+                            <td className="py-4 pr-4 align-top min-w-[280px] max-w-[420px]">
+                              {(() => {
+                                const rawText = tkt.message || tkt.issue || 'Customer submitted order grievance.';
+                                // Format structured AI summaries (Complaint: / Customer Request: / Order & Hub Context:) cleanly
+                                const parts = rawText.split(/(?=(?:Complaint|Customer Request|Order & Hub Context):)/g).filter(Boolean);
+                                if (parts.length > 1) {
+                                  return (
+                                    <div className="space-y-1.5">
+                                      {parts.map((part: string, pIdx: number) => {
+                                        const colonIdx = part.indexOf(':');
+                                        if (colonIdx !== -1) {
+                                          const label = part.slice(0, colonIdx + 1);
+                                          const body = part.slice(colonIdx + 1).trim();
+                                          return (
+                                            <p key={pIdx} className={`text-xs leading-relaxed ${theme === 'dark' ? 'text-zinc-200' : 'text-zinc-800'}`}>
+                                              <span className={`font-bold ${theme === 'dark' ? 'text-indigo-300' : 'text-indigo-700'}`}>{label}</span>{' '}
+                                              {body}
+                                            </p>
+                                          );
+                                        }
+                                        return (
+                                          <p key={pIdx} className={`font-medium text-xs leading-relaxed ${theme === 'dark' ? 'text-zinc-200' : 'text-zinc-800'}`}>
+                                            {part}
+                                          </p>
+                                        );
+                                      })}
+                                    </div>
+                                  );
+                                }
+                                return (
+                                  <p className={`font-medium text-xs leading-relaxed whitespace-pre-wrap ${theme === 'dark' ? 'text-zinc-200' : 'text-zinc-800'}`}>
+                                    {rawText}
+                                  </p>
+                                );
+                              })()}
                               {!isResolved && tkt.officer_response && (
                                 <div className={`mt-1.5 p-2 rounded-lg text-[10px] border transition-colors ${
                                   theme === 'dark'
